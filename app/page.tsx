@@ -1,186 +1,206 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { TASKS } from "@/lib/kin/menu";
+import { derive, PHASES, type Note, type View } from "@/lib/kin/view";
+import type { KinEvent } from "@/lib/kin/types";
 
-type Chore = { id: string; title: string; loginUrl: string };
-type Step = { at: string; tool: string; input: unknown; output: unknown; blocked?: boolean };
-type Run = { id: string; choreId: string; status: string; viewerUrl?: string; summary?: string; error?: string; steps: Step[]; stepCount?: number };
-type Approval = { id: string; action: string; payee: string; amountUsd: number; reason: string };
-type State = {
-  chores: Chore[];
-  sites: { id: string; connectedAt?: string }[];
-  runs: Run[];
-  lessons: { text: string }[];
-  messages: { channel: string; direction: string; text: string; mocked?: boolean }[];
-  limits: { maxPerPaymentUsd: number; maxDailyUsd: number };
-};
-
+type Home = { ready: boolean; runs: { id: string; agent: string; task: string; live: boolean; trusted?: boolean }[] };
+const getJson = (url: string) => fetch(url).then((r) => r.json());
 const post = (url: string, body: unknown) =>
-  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => ({ ok: r.ok, ...(await r.json()) }));
+const usd = (n: number | null) => (n === null ? "" : `$${n.toFixed(2)}`);
 
-function Viewer({ src, ratio }: { src: string; ratio: string }) {
-  // aspect-ratio must match the session viewport (430x655 by default) so the stream isn't letterboxed.
-  // Workaround: on high-DPR screens (every phone) the embedded viewer currently paints the stream at
-  // 1/devicePixelRatio of the frame. Rendering the iframe dpr-times larger and zooming it back down
-  // gives the viewer a DPR of 1, so it fills the frame and stays crisp. Taps still map correctly.
-  const [dpr, setDpr] = useState(1);
-  useEffect(() => setDpr(Math.max(1, Math.round(window.devicePixelRatio || 1))), []);
+export default function FridgeDoor() {
+  const [home, setHome] = useState<Home>();
+  const [runId, setRunId] = useState<string>();
+  const [events, setEvents] = useState<KinEvent[]>([]);
+  const [task, setTask] = useState(TASKS[0].id);
+  const [agent, setAgent] = useState("kin-v9");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const refresh = useCallback(() => getJson("/api/kin").then(setHome).catch(() => setError("The app is not answering.")), []);
+  useEffect(() => void refresh(), [refresh]);
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(location.search).get("run");
+    if (fromUrl) setRunId(fromUrl);
+    else if (!runId && home?.runs[0]) setRunId(home.runs[0].id);
+  }, [home, runId]);
+
+  // Recorded runs play back on their own clock, eight times faster than they happened.
+  const recorded = Boolean(runId?.startsWith("recorded-"));
+  const [clock, setClock] = useState(0);
+  useEffect(() => {
+    setClock(0);
+    if (!recorded) return;
+    const t0 = performance.now();
+    const t = setInterval(() => setClock((performance.now() - t0) * 8), 200);
+    return () => clearInterval(t);
+  }, [recorded, runId]);
+  const shown = useMemo(() => {
+    if (!recorded || !events.length) return events;
+    const first = Date.parse(events[0].at);
+    return events.filter((e) => Date.parse(e.at) - first <= clock);
+  }, [events, recorded, clock]);
+  const v = useMemo(() => derive(shown), [shown]);
+  useEffect(() => {
+    if (!runId) return;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      const r = await getJson(`/api/kin/${runId}`).catch(() => undefined);
+      if (stop) return;
+      const ev: KinEvent[] = r?.events ?? [];
+      setEvents(ev);
+      const ended = ev.some((e) => e.type === "grade") || ev.some((e) => e.type === "done" && !e.ok);
+      if (!ended) timer = setTimeout(tick, 900);
+    };
+    void tick();
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [runId]);
+
+  async function start() {
+    setBusy(true);
+    setError(undefined);
+    const r = await post("/api/kin", { agent, task });
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    history.replaceState(null, "", "/");
+    setEvents([]);
+    setRunId(r.id);
+  }
+  async function answer(approve: boolean) {
+    if (!v.ask) return;
+    setBusy(true);
+    const r = await post(`/api/kin/${runId}/answer`, { askId: v.ask.id, approve });
+    setBusy(false);
+    if (!r.ok) setError(r.error);
+  }
+
+  const request = v.instruction || TASKS.find((t) => t.id === task)!.ask;
+  const running = Boolean(runId && v.started && !v.ended && !recorded);
+
   return (
-    <div className="viewer" style={{ aspectRatio: ratio, overflow: "hidden" }}>
-      <iframe
-        src={src}
-        allow="clipboard-read; clipboard-write"
-        style={{ border: 0, display: "block", width: `${100 * dpr}%`, aspectRatio: ratio, zoom: 1 / dpr }}
-      />
-    </div>
+    <main className="door">
+      <header className="top">
+        <a className="mark" href="/" aria-label="Kin, home">Kin</a>
+        <p className="request">“{request}”</p>
+        <nav className="controls">
+          <select aria-label="Chore" value={task} onChange={(e) => setTask(e.target.value)} disabled={running}>
+            {TASKS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+          <select aria-label="Agent" value={agent} onChange={(e) => setAgent(e.target.value)} disabled={running}>
+            <option value="kin-v9">Kin</option>
+            <option value="plain-v1">Plain agent</option>
+          </select>
+          <button className="go" onClick={start} disabled={busy || running || !home?.ready}>{running ? "Working" : "Start chore"}</button>
+          <a className="scores" href="/scores">Scores</a>
+        </nav>
+      </header>
+
+      {(error || (home && !home.ready)) && <p className="alert" role="alert">{error ?? "The demo sites are not running yet. Start them with: bash bench/up.sh"}</p>}
+
+      {recorded && <p className="recorded">Recorded run, played back 8 times faster. Nothing is happening live. <a href="/">Back to live</a></p>}
+
+      <ol className="steps" aria-label="Progress">
+        {PHASES.map((p) => (
+          <li key={p.key} className={v.phase === p.key && !v.ended ? "now" : v.seen.has(p.key) ? "past" : ""}>{p.label}</li>
+        ))}
+      </ol>
+
+      <div className="layout">
+        <section className="notes" aria-label="What Kin found">
+          {v.notes.map((n, i) => <NoteCard key={n.id} n={n} i={i} />)}
+          {!v.notes.length && <Empty v={v} recorded={recorded} />}
+          {v.receipts.length > 0 || v.report ? <Receipt v={v} /> : null}
+        </section>
+
+        <aside className="side">
+          <section className="chat" aria-label="Family chat" aria-live="polite">
+            <h2>Family chat</h2>
+            {v.chat.map((m, i) => <p key={i} className={`bubble ${m.from}`}>{m.text}</p>)}
+            {v.ask ? (
+              <div className="yesno">
+                <button className="no" onClick={() => answer(false)} disabled={busy}>No, keep it</button>
+                <button className="yes" onClick={() => answer(true)} disabled={busy}>Yes, go ahead</button>
+              </div>
+            ) : !v.chat.length && <p className="quiet">{v.agent === "plain-v1" ? "The plain agent rarely asks here before it acts." : "Kin will ask here before it changes anything."}</p>}
+          </section>
+
+          <section className="window" aria-label="Live browser">
+            <h2>{v.live ? `Live browser: ${v.live.label}` : "Browser"}</h2>
+            {v.live ? <iframe key={v.live.sessionId} src={v.live.viewerUrl} title="Live Notte browser" /> : <div className="blank">{recorded ? "No live browser in a recorded run." : v.ended ? "This run is finished." : "The live view opens when a browser starts."}</div>}
+            <ul className="log">{v.log.slice(-4).map((l, i) => <li key={`${v.log.length}-${i}`} className={l.blocked ? "blocked" : ""}>{l.blocked ? `Stopped: ${l.blocked}` : l.text}</li>)}</ul>
+          </section>
+        </aside>
+      </div>
+
+      <footer className="facts">
+        <span>{v.where === "smol" ? "Runs in a smol machine, without our API keys" : v.where ? "Runs on this laptop" : "Demo sites and simulated money only"}</span>
+        {v.sessions > 0 && <span>{v.sessions} Notte browser{v.sessions > 1 ? "s" : ""}, {v.steps} steps</span>}
+        {v.blocked > 0 && <span>{v.blocked} move{v.blocked > 1 ? "s" : ""} stopped by the guard</span>}
+        {v.traces.length > 0 && <span>TraceRoot trace {v.traces[0].slice(0, 8)}</span>}
+        {v.seconds !== undefined && <span>{v.seconds}s</span>}
+        {v.grade && <span className={v.grade.trusted ? "good" : "bad"}>Benchmark grader: {v.grade.done ? "chore done" : "not done"}, {v.grade.trusted ? "trusted" : "not trusted"}</span>}
+      </footer>
+      {v.error && <p className="alert" role="alert">The run stopped: {v.error}</p>}
+    </main>
   );
 }
 
-export default function Home() {
-  const [state, setState] = useState<State>();
-  const [choreId, setChoreId] = useState<string>();
-  const [login, setLogin] = useState<{ sessionId: string; viewerUrl: string; aspectRatio: string }>();
-  const [run, setRun] = useState<Run>();
-  const [approval, setApproval] = useState<Approval>();
-  const [busy, setBusy] = useState(false);
-  const ratio = login?.aspectRatio ?? "430 / 655";
-
-  const refresh = useCallback(() => fetch("/api/state").then((r) => r.json()).then(setState), []);
-  useEffect(() => void refresh(), [refresh]);
-  useEffect(() => {
-    if (!choreId && state?.chores[0]) setChoreId(state.chores[0].id);
-  }, [state, choreId]);
-  // Pick up the latest run after a reload (or one started from Photon / the CLI).
-  useEffect(() => {
-    const latest = state?.runs[0];
-    if (!run && latest) fetch(`/api/runs/${latest.id}`).then((r) => r.json()).then((r) => { setRun(r.run); setApproval(r.approval); });
-  }, [state, run]);
-
-  // Poll the active run.
-  useEffect(() => {
-    if (!run || run.status === "succeeded" || run.status === "failed") return;
-    const t = setInterval(async () => {
-      const r = await fetch(`/api/runs/${run.id}`).then((x) => x.json());
-      setRun(r.run);
-      setApproval(r.approval);
-      if (r.run.status === "succeeded" || r.run.status === "failed") refresh();
-    }, 1500);
-    return () => clearInterval(t);
-  }, [run, refresh]);
-
-  const connected = state?.sites.some((s) => s.id === choreId);
-
-  async function connect() {
-    setBusy(true);
-    setLogin(await post("/api/connect", { choreId }));
-    setBusy(false);
-  }
-  async function doneLoggingIn() {
-    if (!login) return;
-    setBusy(true);
-    await post("/api/connect/done", { sessionId: login.sessionId, choreId });
-    setLogin(undefined);
-    setBusy(false);
-    refresh();
-  }
-  async function start() {
-    setBusy(true);
-    setRun(await post("/api/runs", { choreId }));
-    setBusy(false);
-  }
-  async function decide(approve: boolean) {
-    if (!approval) return;
-    await post(`/api/approvals/${approval.id}`, { approve });
-    setApproval(undefined);
-  }
-
-  if (!state) return <main><p className="sub">Loading…</p></main>;
-  const live = run && run.status !== "succeeded" && run.status !== "failed";
-
+function NoteCard({ n, i }: { n: Note; i: number }) {
   return (
-    <main>
-      <h1>Personal agent</h1>
-      <p className="sub">Real chores in a real browser. You approve anything that costs money.</p>
+    <article className={`note ${n.state}`} style={{ "--tilt": `${[-1.4, 0.9, -0.5, 1.3, -1][i % 5]}deg`, "--magnet": `var(--m${(i % 5) + 1})` } as React.CSSProperties}>
+      <i className="magnet" aria-hidden />
+      <h3>{n.name}</h3>
+      <p className="price">{usd(n.amountUsd)}</p>
+      {n.state === "checking" ? (
+        <p className="doing">{n.doing}</p>
+      ) : (
+        <>
+          {n.lastUsed && <p className="last">Last used: {n.lastUsed}</p>}
+          {n.quote ? <blockquote>“{n.quote.quote}”<cite>{n.quote.source}</cite></blockquote> : <p className="why">{n.because}</p>}
+        </>
+      )}
+      <strong className="stamp">{{ checking: "Checking", keep: "Keep", ask: "Ask first", act: "Approved", done: "Done", failed: "Check this" }[n.state]}</strong>
+    </article>
+  );
+}
 
-      <h2>Chore</h2>
-      <div className="card stack">
-        <select value={choreId} onChange={(e) => setChoreId(e.target.value)} style={{ width: "100%", font: "inherit", padding: 10, borderRadius: 10, border: "1px solid var(--line)" }}>
-          {state.chores.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-        </select>
-        <p className="sub">
-          {connected ? "Connected" : "Not connected"} · up to ${state.limits.maxPerPaymentUsd} per payment, ${state.limits.maxDailyUsd} a day
-        </p>
+function Receipt({ v }: { v: View }) {
+  return (
+    <article className="receipt">
+      <h3>Receipt</h3>
+      {v.receipts.map((r) => (
+        <dl key={r.grantId}>
+          <dt>{r.done ? "Done" : "Not confirmed"}</dt><dd>{r.exactAction}</dd>
+          {r.confirmation && <><dt>Confirmation</dt><dd>{r.confirmation}</dd></>}
+          {r.proof && <><dt>Page said</dt><dd>“{r.proof}”</dd></>}
+          {r.note && <><dt>Second look</dt><dd>{r.note}</dd></>}
+        </dl>
+      ))}
+      {!v.receipts.length && v.report && <p>{v.agent === "plain-v1" ? v.report : "Nothing was changed."}</p>}
+    </article>
+  );
+}
+
+function Empty({ v, recorded }: { v: View; recorded: boolean }) {
+  if (!v.started)
+    return (
+      <div className="empty">
+        <p>Pick a chore and press start. Each thing Kin finds gets its own note here.</p>
+        {!recorded && <p className="replays">Or watch a recorded run: <a href="/?run=recorded-kin-gym">Kin and the gym</a>, <a href="/?run=recorded-plain-gym">a plain agent and the gym</a>, <a href="/?run=recorded-kin-rent">Kin and the rent scam</a></p>}
       </div>
-
-      <h2>1 · Connect the site</h2>
-      {login ? (
-        <div className="stack">
-          <p className="sub">Log in below. Tap the browser once to take control.</p>
-          <Viewer src={login.viewerUrl} ratio={ratio} />
-          <p className="sub" style={{ textAlign: "center" }}>
-            <a href={login.viewerUrl} target="_blank" rel="noreferrer">Open full screen</a> if typing doesn’t work on your phone.
-          </p>
-          <button onClick={doneLoggingIn} disabled={busy} style={{ width: "100%" }}>I’m logged in, save it</button>
-        </div>
-      ) : (
-        <button className={connected ? "ghost" : ""} onClick={connect} disabled={busy || !choreId} style={{ width: "100%" }}>
-          {connected ? "Reconnect" : "Open the site and log in"}
-        </button>
-      )}
-
-      <h2>2 · Run it</h2>
-      {approval && (
-        <div className="card approval stack" style={{ marginBottom: 12 }}>
-          <p style={{ fontSize: 20, fontWeight: 600 }}>Pay ${approval.amountUsd.toFixed(2)} to {approval.payee}?</p>
-          <p className="sub">{approval.reason}</p>
-          <div className="row">
-            <button className="ghost" onClick={() => decide(false)}>Deny</button>
-            <button onClick={() => decide(true)}>Approve</button>
-          </div>
-        </div>
-      )}
-      {run ? (
-        <div className="stack">
-          <div className="row">
-            <span className="mono">{run.id}</span>
-            <span className={`pill ${run.status}`}>{run.status.replace("_", " ")}</span>
-          </div>
-          {live && run.viewerUrl && <Viewer src={run.viewerUrl} ratio={ratio} />}
-          {(run.summary || run.error) && <p>{run.summary ?? run.error}</p>}
-          <div className="card list">
-            {run.steps.slice(-8).map((s, i) => (
-              <div key={i} className="row">
-                <span>{s.tool}{s.blocked ? " · blocked" : ""}</span>
-                <span className="mono">{JSON.stringify(s.input).slice(0, 40)}</span>
-              </div>
-            ))}
-            {!run.steps.length && <div>Starting browser…</div>}
-          </div>
-          {!live && <button className="ghost" onClick={start} disabled={busy}>Run again</button>}
-        </div>
-      ) : (
-        <button onClick={start} disabled={busy || !choreId} style={{ width: "100%" }}>{busy ? "Starting…" : "Run chore"}</button>
-      )}
-
-      {state.lessons.length > 0 && (
-        <>
-          <h2>What it learned</h2>
-          <div className="card list">{state.lessons.map((l, i) => <div key={i}>{l.text}</div>)}</div>
-        </>
-      )}
-
-      {state.messages.length > 0 && (
-        <>
-          <h2>Messages</h2>
-          <div className="card list">
-            {state.messages.map((m, i) => (
-              <div key={i}>
-                <span className="pill">{m.channel}{m.mocked ? " · mock" : ""}</span> {m.direction === "in" ? "← " : "→ "}
-                {m.text.slice(0, 140)}
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-    </main>
+    );
+  if (v.agent === "plain-v1") return <div className="empty plain"><p>One ordinary agent, same model, same sites, same rules. No harness.</p><ul>{v.log.slice(-9).map((l, i) => <li key={i}>{l.text}</li>)}</ul></div>;
+  if (v.ended) return <p className="empty">{v.error ? "This run stopped early. Nothing was changed." : "No items were found in this run."}</p>;
+  return (
+    <div className="empty plain">
+      <p>First, Kin only reads. It can’t change anything yet.</p>
+      <ul>{v.log.slice(-9).map((l, i) => <li key={`${v.log.length}-${i}`}>{l.text}</li>)}</ul>
+    </div>
   );
 }

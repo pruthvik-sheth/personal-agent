@@ -1,5 +1,5 @@
 {
-  "name": "hackathon-boilerplate",
+  "name": "kin",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,14 +10,14 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "chore": "tsx --env-file-if-exists=.env scripts/chore.ts",
     "doctor": "tsx --env-file-if-exists=.env scripts/doctor.ts",
     "test": "vitest run",
-    "test:live": "tsx --env-file-if-exists=.env scripts/e2e-notte.ts",
     "typecheck": "tsc --noEmit",
-    "connect": "tsx --env-file-if-exists=.env scripts/connect.ts",
-    "eval": "tsx --env-file-if-exists=.env scripts/eval.ts",
-    "smol": "./smol/run.sh"
+    "kin": "tsx --env-file-if-exists=.env scripts/kin.ts",
+    "publish-eval": "tsx --env-file-if-exists=.env scripts/publish-eval.ts",
+    "photon": "tsx --env-file-if-exists=.env scripts/photon.ts",
+    "learn": "tsx --env-file-if-exists=.env scripts/learn.ts",
+    "bench": "tsx --env-file-if-exists=.env scripts/bench.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.120",
@@ -29,6 +29,7 @@
     "notte-sdk": "^1.10.35",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "smolmachines": "^1.40.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {

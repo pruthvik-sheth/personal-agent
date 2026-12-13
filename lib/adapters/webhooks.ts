@@ -15,17 +15,7 @@ export function verifyStandardWebhook(secret: string, headers: Headers, rawBody:
   return sigs.split(" ").some((s) => safeEqual(s.split(",")[1] ?? "", expected));
 }
 
-/** Primitive: header `Primitive-Signature: t=<unix>,v1=<hex HMAC-SHA256 of "<t>.<rawBody>">`. */
-export function verifyPrimitiveSignature(secret: string, header: string | null, rawBody: string, toleranceSec = 300): boolean {
-  if (!secret || !header) return false;
-  const parts = Object.fromEntries(header.split(",").map((p) => p.trim().split("=") as [string, string]));
-  if (!parts.t || !parts.v1) return false;
-  if (Math.abs(Date.now() / 1000 - Number(parts.t)) > toleranceSec) return false;
-  const expected = crypto.createHmac("sha256", secret).update(`${parts.t}.${rawBody}`).digest("hex");
-  return safeEqual(parts.v1, expected);
-}
-
-/** "yes 3fa9c1" / "no 3fa9c1" / "approve" → decision. Used by both Photon and email replies. */
+/** "yes 3fa9c1" / "no 3fa9c1" / "approve" → decision. Used for replies over iMessage. */
 export function parseApprovalReply(text: string): { approve: boolean; id?: string } | undefined {
   const m = text.trim().match(/^(yes|y|approve|ok|no|n|deny|reject)\b\s*([a-z0-9_]+)?/i);
   if (!m) return undefined;

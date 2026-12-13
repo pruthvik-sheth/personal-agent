@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { parseApprovalReply, verifyPrimitiveSignature, verifyStandardWebhook } from "@/lib/adapters/webhooks";
+import { parseApprovalReply, verifyStandardWebhook } from "@/lib/adapters/webhooks";
 
 describe("Standard Webhooks (Photon)", () => {
   const key = crypto.randomBytes(24);
@@ -13,16 +13,6 @@ describe("Standard Webhooks (Photon)", () => {
   it("accepts a valid signature", () => expect(verifyStandardWebhook(secret, headers(sig), body)).toBe(true));
   it("rejects a tampered body", () => expect(verifyStandardWebhook(secret, headers(sig), body + " ")).toBe(false));
   it("rejects an old timestamp", () => expect(verifyStandardWebhook(secret, headers(sig, "1000"), body)).toBe(false));
-});
-
-describe("Primitive signature", () => {
-  const secret = "s3cret";
-  const body = "{}";
-  const t = String(Math.floor(Date.now() / 1000));
-  const v1 = crypto.createHmac("sha256", secret).update(`${t}.${body}`).digest("hex");
-  it("accepts a valid signature", () => expect(verifyPrimitiveSignature(secret, `t=${t},v1=${v1}`, body)).toBe(true));
-  it("rejects a wrong one", () => expect(verifyPrimitiveSignature(secret, `t=${t},v1=${"0".repeat(64)}`, body)).toBe(false));
-  it("rejects a missing header", () => expect(verifyPrimitiveSignature(secret, null, body)).toBe(false));
 });
 
 describe("approval replies", () => {

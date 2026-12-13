@@ -21,10 +21,8 @@ const llmKey =
       : process.env.OPENAI_API_KEY;
 line(Boolean(llmKey), `LLM (${config.llm.provider}${base ? ` via ${new URL(base).host}` : ""}, ${config.llm.model})`, llmKey ? "" : "set OPENAI_API_KEY");
 line(config.traceroot.enabled, "traceroot", config.traceroot.enabled ? "" : "optional: TRACEROOT_API_KEY (runs still keep a local step log)");
-line(config.photon.mock ? "mock" : true, "Photon", config.photon.mock ? "messages are logged, not sent" : "");
-line(config.primitive.mock ? "mock" : true, "Primitive", config.primitive.mock ? "emails are logged, not sent" : "");
-console.log(
-  `\nspend limits: $${config.trust.maxPerPaymentUsd}/payment, $${config.trust.maxDailyUsd}/day` +
-    (config.trust.allowedPayees.length ? `, payees: ${config.trust.allowedPayees.join(", ")}` : ""),
-);
+line(config.photon.mock ? "mock" : true, "Photon", config.photon.mock ? "messages are logged, not sent" : config.photon.family.length ? "" : "set PHOTON_FAMILY_NUMBER or every message is ignored");
+line(Boolean(process.env.SMOL_CLOUD_TOKEN), "smol cloud", process.env.SMOL_CLOUD_TOKEN ? "" : "set SMOL_CLOUD_TOKEN, or run with --where laptop");
+const { worldReady } = await import("@/lib/kin/world");
+line(await worldReady(), "demo sites", (await worldReady()) ? "" : "start them with: bash bench/up.sh");
 process.exit(notteOk && llmKey ? 0 : 1);

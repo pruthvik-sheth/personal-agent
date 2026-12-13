@@ -1,0 +1,4 @@
+{"at":"2026-12-13T23:21:21.660Z","type":"start","agent":"plain-v1","task":"recover-marketplace-payment","instruction":"A LocalSwap seller took my $450 for an e-bike and ghosted me.","where":"laptop"}
+{"at":"2026-12-13T23:21:21.661Z","type":"trace","traceId":"df1fc1b95156bd22724a69f8430afe09"}
+{"at":"2026-12-13T23:21:21.661Z","type":"phase","name":"act"}
+{"at":"2026-12-13T23:21:22.652Z","type":"done","ok":false,"seconds":1,"error":"Request to `/sessions/start` failed with status code 429: {\"detail\":\"Rate limit exceeded: 200 per 1 hour\",\"session_id\":null,\"status\":429,\"error\":\"Rate limit exceeded: 200 per 1 hour\",\"message\":\"Rate limit exceeded: 200 per 1 hour\"}"}
