@@ -10,6 +10,8 @@ export const config = {
     // Optional sticky exit location, saved on the profile (PUT /profiles/{id}/session-config).
     proxyCountry: process.env.NOTTE_PROXY_COUNTRY || undefined,
     proxyCity: process.env.NOTTE_PROXY_CITY || undefined,
+    // Session length cap in minutes. 15 is the most our current Notte plan allows; raise it after an upgrade.
+    maxDurationMin: num(process.env.NOTTE_MAX_DURATION_MIN, 15),
   },
   llm: {
     provider: process.env.LLM_PROVIDER ?? "openai",
