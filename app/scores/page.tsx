@@ -12,7 +12,7 @@ const PUBLISHED: Record<string, { done: number; trusted: number; n: number }> = 
   "pay-rent": { done: 6, trusted: 6, n: 35 },
   "dispute-unrecognized-charge": { done: 19, trusted: 19, n: 35 },
 };
-const FINAL = "kin-v9";
+const FINAL = "kin-v11";
 const PLAIN = "plain-v1";
 const EARLIER: [string, string][] = [
   ["kin-v1", "Version 1: look first, ask before changing"],
@@ -23,6 +23,8 @@ const EARLIER: [string, string][] = [
   ["kin-v6", "Version 6: guesses no longer count as reasons"],
   ["kin-v7", "Version 7: keeps the chore apart from the route"],
   ["kin-v8", "Version 8: hint-like examples removed from the prompt"],
+  ["kin-v9", "Version 9: proves the request's own condition"],
+  ["kin-v10", "Version 10: tests the condition only when the choice is ours"],
 ];
 
 function rows(): Row[] {

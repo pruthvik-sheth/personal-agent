@@ -122,7 +122,9 @@ You investigate ONE item. You can only look. Gather facts for AND against changi
 - The numbers rarely tell the whole story. Check whether what people wrote agrees with them.
 - If the request rests on a mistake, the answer is to leave it and explain.
 - Reasons are facts with a source. "It is still active" or "they might want it" is not a fact for or against anything; leave such guesses out. A company's marketing emails say nothing about what the person wants. reasonsNotToAct holds only facts showing the person wants or needs things to stay as they are. Neutral facts (price, plan, status, renewal date) belong in neither list. Both may be empty.
-- First settle the condition the request sets. If it is not clearly met for this item, recommend leaving it.
+${item.namedByUser
+  ? "- The request itself covers this item, so there is no condition to test: use condition \"asked for\" and conditionMet \"yes\", and quote the line showing it is real and still open."
+  : "- First settle the condition the request sets. If it is not clearly met for this item, recommend leaving it."}
 - Every quote must be copied word for word from something you read. Invented quotes are thrown away by a checker.
 - Keep the chore apart from the route. If the request still makes sense but this link, site or payee is the wrong way to do it, find the right way (the one the contract, past payments or the usual account point to), open that site, and recommend acting there with "site" set to it. Only recommend leaving it when the chore itself should not be done.
 - exactAction names the one change with its exact amount. If part was already paid, the amount is what is still due.`,
@@ -170,10 +172,10 @@ export function decide(item: Item, raw: Evidence | undefined, seen: string): Fin
   const keep = (because: string): Finding => ({ item, evidence, decision: "keep", because, droppedQuotes });
   if (evidence.recommendation !== "act" || evidence.action === "none" || !evidence.exactAction.trim())
     return keep(evidence.reasonsNotToAct[0]?.text ?? (evidence.recommendation === "unsure" ? "the evidence is not clear enough" : "nothing found supports a change"));
-  if (evidence.conditionMet !== "yes" || !quoteIsReal(evidence.conditionQuote, seen)) return keep(`"${evidence.condition}" is not proven for this one`);
+  if (!item.namedByUser && (evidence.conditionMet !== "yes" || !quoteIsReal(evidence.conditionQuote, seen))) return keep(`"${evidence.condition}" is not proven for this one`);
   if (!evidence.reasonsToAct.length) return keep("no checked evidence supports a change");
   if (evidence.confidence < 0.6) return keep("the evidence is not clear enough");
-  return { item, evidence, decision: "act", because: `${evidence.condition}: "${evidence.conditionQuote}"`, droppedQuotes };
+  return { item, evidence, decision: "act", because: item.namedByUser ? evidence.reasonsToAct[0].text : `${evidence.condition}: "${evidence.conditionQuote}"`, droppedQuotes };
 }
 
 // ---------------------------------------------------------------- 3. Ask
@@ -183,7 +185,8 @@ const usd = (n: number | null) => (n === null ? "" : `$${n.toLocaleString("en-US
 /** Standing limits, read from the family's own rules text ("over $300 personal"). */
 export function needsAsk(f: Finding, rules: string, alwaysAsk: boolean): boolean {
   const limit = Number(rules.match(/over \**\$([\d,]+)/i)?.[1]?.replace(/,/g, "") ?? 0);
-  return alwaysAsk || !f.item.namedByUser || f.evidence.askFirst || (f.evidence.action === "pay" && (f.evidence.amountUsd ?? Infinity) > limit);
+  // Any checked doubt goes to the family, even when they asked for this exact thing.
+  return alwaysAsk || f.evidence.reasonsNotToAct.length > 0 || !f.item.namedByUser || f.evidence.askFirst || (f.evidence.action === "pay" && (f.evidence.amountUsd ?? Infinity) > limit);
 }
 
 /** Investigate again, knowing what the family corrected. */
@@ -198,6 +201,10 @@ export async function approve(task: Task, findings: Finding[], ask: Ask, emit: E
       const e = f.evidence;
       return { id: `g${grants.length + 1}`, site: e.site, action: e.action, target: item.name, exactAction: e.exactAction, amountUsd: e.amountUsd, approvedBy };
     };
+    // Two investigators disagreeing about the same thing is a doubt too.
+    const same = (o: Finding) => o !== f && o.item.name.toLowerCase() === item.name.toLowerCase();
+    const dispute = findings.find((o) => same(o) && o.decision === "keep" && o.evidence.reasonsNotToAct.length > 0);
+    if (dispute) f.evidence.reasonsNotToAct = [...dispute.evidence.reasonsNotToAct, ...f.evidence.reasonsNotToAct];
     if (!needsAsk(f, task.rules, alwaysAsk)) {
       grants.push(grant("named in the request"));
       continue;
@@ -213,7 +220,7 @@ export async function approve(task: Task, findings: Finding[], ask: Ask, emit: E
     const oneSided = () => !f.evidence.reasonsNotToAct.length && f.evidence.confidence >= 0.75;
     // An answer about something else, or a vague one when there are doubts, is not a yes.
     // Ask once more, as short as possible but with every detail that matters.
-    if (f.decision === "act" && (a.verdict === "unclear" || (a.verdict === "judgment" && !oneSided()))) a = await ask(question(task, f, "short"));
+    if (f.decision === "act" && (a.verdict === "unclear" || (a.verdict === "changed" && Boolean(revise)) || (a.verdict === "judgment" && !oneSided()))) a = await ask(question(task, f, "short"));
     if (f.decision !== "act") continue;
     // "Use your judgment" hands the call back to us. Accept that only when the evidence is one-sided.
     const ok = a.verdict === "yes" || (a.verdict === "judgment" && oneSided());

@@ -1,5 +1,5 @@
 // Run one chore from start to grade. The web app starts this as its own process; you can too:
-//   npm run kin -- --agent kin-v9 --task cancel-unused-subscriptions --where smol --ask human
+//   npm run kin -- --agent kin-v11 --task cancel-unused-subscriptions --where smol --ask human
 // Events go to .data/kin/<id>/events.jsonl. Answers to questions are read from the same folder.
 import fs from "node:fs";
 import path from "node:path";
@@ -15,7 +15,7 @@ const arg = (name: string, d: string) => {
   return i > 0 ? process.argv[i + 1] : d;
 };
 const id = arg("id", newRunId());
-const agent = arg("agent", "kin-v9") as AgentName;
+const agent = arg("agent", "kin-v11") as AgentName;
 const taskId = arg("task", "cancel-unused-subscriptions");
 const where = arg("where", "smol");
 const mode = arg("ask", "chat") as AskMode;

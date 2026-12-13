@@ -72,8 +72,10 @@ describe("evidence", () => {
     expect(f.droppedQuotes).toBe(1);
   });
   it("acts only when the request's own condition is proven", () => {
-    expect(decide(item(), evidence({ conditionMet: "no" }), seen).decision).toBe("keep");
-    expect(decide(item(), evidence({ conditionQuote: "Long overdue notice" }), seen).decision).toBe("keep");
+    const ours = item({ namedByUser: false });
+    expect(decide(ours, evidence(), seen).decision).toBe("act");
+    expect(decide(ours, evidence({ conditionMet: "no" }), seen).decision).toBe("keep");
+    expect(decide(ours, evidence({ conditionQuote: "Long overdue notice" }), seen).decision).toBe("keep");
   });
   it("does not count account lines as a reason to keep something", () => {
     const line = { text: "It is a paid plan", quote: "Plan: Basic", source: "site" };
@@ -103,6 +105,13 @@ describe("asking first", () => {
     expect(needsAsk(f(), task.rules, false)).toBe(false);
     expect(needsAsk(f({ namedByUser: false }), task.rules, false)).toBe(true);
     expect(needsAsk(f({}, { amountUsd: 301 }), task.rules, false)).toBe(true);
+  });
+  it("asks about a named item when there is a checked doubt, or two investigators disagree", async () => {
+    const doubt = { text: "It is their own plan", quote: "Please keep it, I go back in spring", source: "chat" };
+    expect(needsAsk(f({}, { reasonsNotToAct: [doubt] }), task.rules, false)).toBe(true);
+    const r = await run([f(), f({ id: "water-2" }, { recommendation: "leave", action: "none", reasonsNotToAct: [doubt] })], "no");
+    expect(r.asked[0]).toContain("It is their own plan");
+    expect(r.grants).toHaveLength(0);
   });
   it("only a yes gives an approval", async () => {
     expect((await run([f({ namedByUser: false })], "yes")).grants).toHaveLength(1);

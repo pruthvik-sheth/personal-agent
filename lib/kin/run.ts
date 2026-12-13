@@ -7,7 +7,7 @@ import { act, approve, chatAsker, chatWith, investigate, scout, writeReport, typ
 import { runPlain } from "./plain";
 import type { Emit, Finding, Item, Task } from "./types";
 
-export type AgentName = "plain-v1" | "kin-v9";
+export type AgentName = "plain-v1" | "kin-v11";
 export type AskMode = "chat" | "human";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

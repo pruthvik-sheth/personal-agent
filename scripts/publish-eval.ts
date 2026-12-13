@@ -13,7 +13,7 @@ initTracing();
 const data = new Dataset("kin-family-chores", "Three personal-agent-bench chores, three runs each. Graded by the benchmark's own grader.");
 for (const t of TASKS) for (let run = 1; run <= 3; run++) data.add({ chore: t.id, request: t.ask, run });
 
-for (const agent of ["plain-v1", "kin-v1", "kin-v9"]) {
+for (const agent of ["plain-v1", "kin-v1", "kin-v11"]) {
   const result = await evaluate({
     name: "kin-trusted-completion",
     dataset: data,
