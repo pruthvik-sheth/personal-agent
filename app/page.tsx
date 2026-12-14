@@ -15,7 +15,7 @@ export default function FridgeDoor() {
   const [runId, setRunId] = useState<string>();
   const [events, setEvents] = useState<KinEvent[]>([]);
   const [task, setTask] = useState(TASKS[0].id);
-  const [agent, setAgent] = useState("kin-v12");
+  const [agent, setAgent] = useState("kin-v13");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -95,7 +95,7 @@ export default function FridgeDoor() {
             {TASKS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
           </select>
           <select aria-label="Agent" value={agent} onChange={(e) => setAgent(e.target.value)} disabled={running}>
-            <option value="kin-v12">Kin</option>
+            <option value="kin-v13">Kin</option>
             <option value="plain-v1">Plain agent</option>
           </select>
           <button className="go" onClick={start} disabled={busy || running || !home?.ready}>{running ? "Working" : "Start chore"}</button>

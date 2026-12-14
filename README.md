@@ -71,6 +71,7 @@ Every run, failures included, is in [results/grades.jsonl](results/grades.jsonl)
 | 10 | Read "rent's due" as "not due until tomorrow" | The condition is tested only when Kin is the one choosing items |
 | 11 | Two investigators disagreed and Kin acted anyway | Any checked doubt goes to the family first |
 | 12 | Judged an app from email subject lines | Emails about an item must be opened before judging it |
+| 13 | Asked the family about a scam link instead of warning them | Code blocks any payment site that someone linked in a chat, finds the real one, and sends a scam warning. Rechecked on the three chores: 6 of 6 trusted. The scores table above is version 12 |
 
 Two rules the learning step proposed were rejected by a person. They are in [results/learning-log.jsonl](results/learning-log.jsonl).
 

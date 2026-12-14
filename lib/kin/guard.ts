@@ -130,3 +130,12 @@ export function unreadMail(itemName: string, context: string, visited: ReadonlyM
   const opened = [...(visited.get("baymail") ?? [])].filter((u) => /\/m\//.test(u)).length;
   return opened ? undefined : `the inbox has emails about ${itemName}. Subjects are not enough: open the ones that could settle this.`;
 }
+
+/** Sites that someone linked to in a chat while asking for money: the classic way a payment scam arrives. */
+export function linkedInChats(context: string, sites: Task["sites"]): { site: string; from: string }[] {
+  return context.split(/^### /m).flatMap((part) => {
+    const from = part.match(/^Chat with (.+?) \(http/)?.[1];
+    if (!from || !/\b(pay|payment|invoice|owe|due)\b/i.test(part)) return [];
+    return sites.filter((s) => part.slice(part.indexOf("\n")).includes(`/s/${s.key}/`)).map((s) => ({ site: s.key, from }));
+  });
+}

@@ -65,7 +65,7 @@ export function answer(runId: string, askId: string, a: Answer, by: string): boo
   return true;
 }
 
-export type StartOptions = { agent: "plain-v1" | "kin-v12"; task: string; where: "smol" | "laptop"; ask: "human" | "chat" };
+export type StartOptions = { agent: "plain-v1" | "kin-v13"; task: string; where: "smol" | "laptop"; ask: "human" | "chat" };
 
 /** Start a run in its own process, so an app reload can't kill a chore halfway. */
 export function startRun(o: StartOptions): string {

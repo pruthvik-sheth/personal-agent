@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   if (!TASKS.some((t) => t.id === b.task)) return Response.json({ error: "Unknown chore." }, { status: 400 });
   if (!(await worldReady())) return Response.json({ error: "The demo sites are not running. Start them with: bash bench/up.sh" }, { status: 503 });
   if (openAsks().length) return Response.json({ error: "Kin is waiting for your answer on another chore." }, { status: 409 });
-  const agent = b.agent === "plain-v1" ? "plain-v1" : "kin-v12";
+  const agent = b.agent === "plain-v1" ? "plain-v1" : "kin-v13";
   const id = startRun({ agent, task: b.task!, where: b.where === "laptop" ? "laptop" : "smol", ask: "human" });
   return Response.json({ id });
 }

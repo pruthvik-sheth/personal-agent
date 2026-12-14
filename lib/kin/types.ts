@@ -59,7 +59,7 @@ export const Evidence = z.object({
 });
 export type Evidence = z.infer<typeof Evidence>;
 
-export type Finding = { item: Item; evidence: Evidence; decision: "act" | "keep"; because: string; droppedQuotes: number };
+export type Finding = { item: Item; evidence: Evidence; decision: "act" | "keep"; because: string; droppedQuotes: number; warning?: string };
 
 /** One approved change. Covers one site + action + target + amount, and nothing else. */
 export type Grant = {

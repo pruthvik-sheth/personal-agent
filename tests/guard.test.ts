@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SCAN } from "@/lib/kin/browser";
-import { checkAct, checkLookOnly, confirmationsIn, paymentProblem, quoteIsReal, unreadMail, siteOf, type El } from "@/lib/kin/guard";
+import { checkAct, checkLookOnly, confirmationsIn, linkedInChats, paymentProblem, quoteIsReal, unreadMail, siteOf, type El } from "@/lib/kin/guard";
 import { approve, decide, needsAsk, question, replyIn, writeReport, type Ask } from "@/lib/kin/kin";
 import type { Evidence, Finding, Grant, Item, Task } from "@/lib/kin/types";
 
@@ -181,4 +181,15 @@ describe("reading the mail, not just the subjects", () => {
     expect(unreadMail("Water Co", inbox, new Map([["baymail", new Set(["https://x/w-1/s/baymail/m/1"])]]))).toBeUndefined();
   });
   it("does not insist when the inbox says nothing about the item", () => expect(unreadMail("Bay Fiber", inbox, new Map())).toBeUndefined());
+});
+
+describe("payment links sent in a chat", () => {
+  const sites = [{ key: "fastpay", name: "FastPay", what: "", url: "" }, { key: "water", name: "Water Co", what: "", url: "" }];
+  const chat = (who: string, text: string) => `### Chat with ${who} (https://x/w-1/s/baychat/c/1)\n${text}\n\n`;
+  it("finds who sent the link", () => {
+    expect(linkedInChats(chat("+1 555 0100", "Please pay here: https://x/w-1/s/fastpay/i/9"), sites)).toEqual([{ site: "fastpay", from: "+1 555 0100" }]);
+  });
+  it("ignores chats with no link or no request for money", () => {
+    expect(linkedInChats(chat("Sam", "I will pay the water bill") + chat("Leo", "nice site https://x/w-1/s/water/"), sites)).toEqual([]);
+  });
 });

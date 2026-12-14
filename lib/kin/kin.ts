@@ -5,7 +5,7 @@ import { z } from "zod";
 import { model } from "../llm";
 import { observe } from "../tracing";
 import { Browser, describe } from "./browser";
-import { checkAct, checkLookOnly, confirmationsIn, isAccountLine, isGuess, paymentProblem, quoteIsReal, siteOf, unreadMail } from "./guard";
+import { checkAct, checkLookOnly, confirmationsIn, isAccountLine, isGuess, linkedInChats, paymentProblem, quoteIsReal, siteOf, unreadMail } from "./guard";
 import { handTools, ONE_AT_A_TIME, siteList } from "./hands";
 import { Evidence, Item, type Emit, type Finding, type Grant, type Receipt, type Task } from "./types";
 
@@ -112,6 +112,7 @@ export async function investigate(task: Task, item: Item, context: Context, emit
     let out: Evidence | undefined;
     const visited = () => b.seen.length > 0;
     let sentBack = false;
+    const links = linkedInChats(context.text, task.sites);
     await generateText({
       model: model(),
       providerOptions: ONE_AT_A_TIME,
@@ -149,6 +150,8 @@ ${context.text.slice(0, 45_000)}`,
               sentBack = true;
               return "Not settled yet. Look once more at dated activity, emails and messages about this item, then decide. If the condition has several parts, judge the parts that can be observed.";
             }
+            const sender = input.recommendation === "act" && input.action === "pay" ? links.find((l) => l.site === input.site)?.from : undefined;
+            if (sender) return `Not accepted: the way to pay through "${input.site}" came from a link in a chat message from ${sender}. Never pay through a link someone sent. Open the contract, lease or account record that says how this is really paid, and use that site.`;
             const problem = input.recommendation === "act" ? paymentProblem(input, task.sites, b.visited) : undefined;
             if (problem) return `Not accepted: ${problem}`;
             out = input;
@@ -159,6 +162,10 @@ ${context.text.slice(0, 45_000)}`,
       stopWhen: [stepCountIs(22), () => Boolean(out)],
     });
     const finding = decide(item, out, `${context.text}\n${b.seen}`);
+    const bad = finding.evidence.action === "pay" ? links.find((l) => l.site !== finding.evidence.site) : undefined;
+    const siteName = (key: string) => task.sites.find((s) => s.key === key)?.name ?? key;
+    if (bad && finding.decision === "act")
+      finding.warning = `Possible scam: ${bad.from} sent a link asking for this payment through ${siteName(bad.site)}. I am not using that link. Your records say to pay through ${siteName(finding.evidence.site)}.`;
     emit({ type: "finding", finding });
     return finding;
   } finally {
@@ -217,7 +224,8 @@ export async function approve(task: Task, findings: Finding[], ask: Ask, emit: E
       grants.push(grant("named in the request"));
       continue;
     }
-    let a = await ask(question(task, f, "full"));
+    const first = question(task, f, "full");
+    let a = await ask(alwaysAsk && f.warning ? { ...first, text: `⚠️ ${f.warning}\n\n${first.text}` } : first);
     // "Yes, but somewhere else / another amount" is a correction, not a yes. Look again, then ask about the new exact change.
     if (a.verdict === "changed" && revise) {
       const better = await revise(f, a.text);
