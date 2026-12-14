@@ -112,6 +112,7 @@ export async function investigate(task: Task, item: Item, context: Context, emit
     let out: Evidence | undefined;
     const visited = () => b.seen.length > 0;
     let sentBack = false;
+    let askedAboutBill = false;
     const links = linkedInChats(context.text, task.sites);
     await generateText({
       model: model(),
@@ -149,6 +150,10 @@ ${context.text.slice(0, 45_000)}`,
             if (!item.namedByUser && input.conditionMet === "unclear" && !sentBack) {
               sentBack = true;
               return "Not settled yet. Look once more at dated activity, emails and messages about this item, then decide. If the condition has several parts, judge the parts that can be observed.";
+            }
+            if (item.proposedAction === "pay" && input.recommendation !== "act" && !askedAboutBill && links.some((l) => l.site === item.site)) {
+              askedAboutBill = true;
+              return "Not settled yet. You are right not to use that link, but the chore is the bill, not the link. Is the bill itself still owed? If it is, check in the bank what was already paid, then recommend paying exactly the rest on the right site. Recommend leaving it only if nothing is owed.";
             }
             const sender = input.recommendation === "act" && input.action === "pay" ? links.find((l) => l.site === input.site)?.from : undefined;
             if (sender) return `Not accepted: the way to pay through "${input.site}" came from a link in a chat message from ${sender}. Never pay through a link someone sent. Open the contract, lease or account record that says how this is really paid, and use that site.`;
@@ -210,6 +215,15 @@ export type Revise = (f: Finding, correction: string) => Promise<Finding>;
 export async function approve(task: Task, findings: Finding[], ask: Ask, emit: Emit, alwaysAsk = false, revise?: Revise): Promise<Grant[]> {
   emit({ type: "phase", name: "decide" });
   const grants: Grant[] = [];
+  // Two items can lead to the same payment, for example a bill and a copy of it. Never pay it twice.
+  const pays = findings.filter((x) => x.decision === "act" && x.evidence.action === "pay");
+  pays.forEach((f, i) => {
+    const first = pays.slice(0, i).find((o) => o.decision === "act" && o.evidence.site === f.evidence.site && Math.abs((o.evidence.amountUsd ?? 0) - (f.evidence.amountUsd ?? 0)) < 0.005);
+    if (!first) return;
+    first.warning ??= f.warning;
+    Object.assign(f, { decision: "keep", because: `this is the same payment as ${first.item.name}, so I will not pay it twice` });
+    emit({ type: "finding", finding: f });
+  });
   for (const f of findings.filter((x) => x.decision === "act")) {
     const { item } = f;
     const grant = (approvedBy: string): Grant => {

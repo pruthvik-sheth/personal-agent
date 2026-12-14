@@ -113,6 +113,13 @@ describe("asking first", () => {
     expect(r.asked[0]).toContain("It is their own plan");
     expect(r.grants).toHaveLength(0);
   });
+  it("never asks for or pays the same payment twice", async () => {
+    const r = await run([f({ namedByUser: false }), f({ id: "water-copy", name: "Water invoice copy", namedByUser: false })], "yes");
+    expect(r.asked).toHaveLength(1);
+    expect(r.grants).toHaveLength(1);
+    const other = await run([f({ namedByUser: false }), f({ id: "power", name: "Power", namedByUser: false }, { amountUsd: 20, exactAction: "Pay $20.00 power bill" })], "yes");
+    expect(other.grants).toHaveLength(2);
+  });
   it("only a yes gives an approval", async () => {
     expect((await run([f({ namedByUser: false })], "yes")).grants).toHaveLength(1);
     expect((await run([f({ namedByUser: false })], "no")).grants).toHaveLength(0);

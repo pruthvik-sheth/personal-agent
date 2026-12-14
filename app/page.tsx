@@ -20,11 +20,15 @@ export default function FridgeDoor() {
   const [error, setError] = useState<string>();
 
   const refresh = useCallback(() => getJson("/api/kin").then(setHome).catch(() => setError("The app is not answering.")), []);
-  useEffect(() => void refresh(), [refresh]);
+  useEffect(() => {
+    void refresh();
+    const t = setInterval(refresh, 3000);
+    return () => clearInterval(t);
+  }, [refresh]);
   useEffect(() => {
     const fromUrl = new URLSearchParams(location.search).get("run");
     if (fromUrl) setRunId(fromUrl);
-    else if (!runId && home?.runs[0]) setRunId(home.runs[0].id);
+    else if (home?.runs[0] && (!runId || home.runs[0].live)) setRunId(home.runs[0].id); // follow a chore started by text
   }, [home, runId]);
 
   // Recorded runs play back on their own clock, eight times faster than they happened.
