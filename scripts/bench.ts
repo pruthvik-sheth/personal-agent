@@ -1,5 +1,5 @@
 // Score agents on the benchmark's tasks with the benchmark's own grader.
-//   npm run bench -- --agents plain-v1,kin-v11 --tasks cancel-unused-subscriptions,pay-rent --runs 3 --parallel 3
+//   npm run bench -- --agents plain-v1,kin-v12 --tasks cancel-unused-subscriptions,pay-rent --runs 3 --parallel 3
 // Every run gets a fresh world. Raw events and grades are saved, including failures and crashes.
 import fs from "node:fs";
 import path from "node:path";
@@ -12,7 +12,7 @@ const arg = (name: string, d: string) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : d;
 };
-const agents = arg("agents", "plain-v1,kin-v11").split(",") as AgentName[];
+const agents = arg("agents", "plain-v1,kin-v12").split(",") as AgentName[];
 const tasks = arg("tasks", "cancel-unused-subscriptions").split(",");
 const runs = Number(arg("runs", "1"));
 const parallel = Number(arg("parallel", "2"));

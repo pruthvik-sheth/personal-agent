@@ -35,7 +35,8 @@ export function readEvents(id: string): KinEvent[] {
 
 export const listRuns = (): string[] => {
   try {
-    return fs.readdirSync(ROOT()).filter((d) => ID.test(d)).sort().reverse();
+    const started = (id: string) => fs.statSync(path.join(ROOT(), id)).birthtimeMs;
+    return fs.readdirSync(ROOT()).filter((d) => ID.test(d)).sort((a, b) => started(b) - started(a));
   } catch {
     return [];
   }
@@ -61,7 +62,7 @@ export function answer(runId: string, askId: string, approve: boolean, by: strin
   return true;
 }
 
-export type StartOptions = { agent: "plain-v1" | "kin-v11"; task: string; where: "smol" | "laptop"; ask: "human" | "chat" };
+export type StartOptions = { agent: "plain-v1" | "kin-v12"; task: string; where: "smol" | "laptop"; ask: "human" | "chat" };
 
 /** Start a run in its own process, so an app reload can't kill a chore halfway. */
 export function startRun(o: StartOptions): string {

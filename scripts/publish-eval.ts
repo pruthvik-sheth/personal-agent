@@ -10,10 +10,10 @@ type Row = { infra?: boolean; id: string; agent: string; task: string; done: num
 const rows = (fs.readFileSync("results/grades.jsonl", "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) as Row[]).filter((r) => !r.infra && TASKS.some((t) => t.id === r.task));
 initTracing();
 
-const data = new Dataset("kin-family-chores", "Three personal-agent-bench chores, three runs each. Graded by the benchmark's own grader.");
-for (const t of TASKS) for (let run = 1; run <= 3; run++) data.add({ chore: t.id, request: t.ask, run });
+const data = new Dataset("kin-family-chores", "Three personal-agent-bench chores, five runs each. Graded by the benchmark's own grader.");
+for (const t of TASKS) for (let run = 1; run <= 5; run++) data.add({ chore: t.id, request: t.ask, run });
 
-for (const agent of ["plain-v1", "kin-v1", "kin-v11"]) {
+for (const agent of ["plain-v1", "kin-v12"]) {
   const result = await evaluate({
     name: "kin-trusted-completion",
     dataset: data,

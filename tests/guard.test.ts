@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SCAN } from "@/lib/kin/browser";
-import { checkAct, checkLookOnly, confirmationsIn, paymentProblem, quoteIsReal, siteOf, type El } from "@/lib/kin/guard";
+import { checkAct, checkLookOnly, confirmationsIn, paymentProblem, quoteIsReal, unreadMail, siteOf, type El } from "@/lib/kin/guard";
 import { approve, decide, needsAsk, question, replyIn, writeReport, type Ask } from "@/lib/kin/kin";
 import type { Evidence, Finding, Grant, Item, Task } from "@/lib/kin/types";
 
@@ -172,4 +172,13 @@ describe("homework before a payment", () => {
     expect(paymentProblem({ ...pay, payment: null }, sites, read)).toContain("Fill in");
   });
   it("does not get in the way of other chores", () => expect(paymentProblem({ action: "cancel", amountUsd: 9, payment: null }, sites, new Map())).toBeUndefined());
+});
+
+describe("reading the mail, not just the subjects", () => {
+  const inbox = "### BayMail (https://x/w-1/s/baymail/)\nWater Co  Your bill  2026-12-01\n\n### Chat with Sam (https://x/w-1/s/baychat/c/sam)\nBay Fiber is slow";
+  it("sends the investigator back until an email was opened", () => {
+    expect(unreadMail("Water Co", inbox, new Map())).toContain("Subjects are not enough");
+    expect(unreadMail("Water Co", inbox, new Map([["baymail", new Set(["https://x/w-1/s/baymail/m/1"])]]))).toBeUndefined();
+  });
+  it("does not insist when the inbox says nothing about the item", () => expect(unreadMail("Bay Fiber", inbox, new Map())).toBeUndefined());
 });

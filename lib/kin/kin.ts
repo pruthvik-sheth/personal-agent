@@ -5,7 +5,7 @@ import { z } from "zod";
 import { model } from "../llm";
 import { observe } from "../tracing";
 import { Browser, describe } from "./browser";
-import { checkAct, checkLookOnly, confirmationsIn, isAccountLine, isGuess, paymentProblem, quoteIsReal, siteOf } from "./guard";
+import { checkAct, checkLookOnly, confirmationsIn, isAccountLine, isGuess, paymentProblem, quoteIsReal, siteOf, unreadMail } from "./guard";
 import { handTools, ONE_AT_A_TIME, siteList } from "./hands";
 import { Evidence, Item, type Emit, type Finding, type Grant, type Receipt, type Task } from "./types";
 
@@ -111,6 +111,7 @@ export async function investigate(task: Task, item: Item, context: Context, emit
   try {
     let out: Evidence | undefined;
     const visited = () => b.seen.length > 0;
+    let sentBack = false;
     await generateText({
       model: model(),
       providerOptions: ONE_AT_A_TIME,
@@ -125,6 +126,7 @@ You investigate ONE item. You can only look. Gather facts for AND against changi
 ${item.namedByUser
   ? "- The request itself covers this item, so there is no condition to test: use condition \"asked for\" and conditionMet \"yes\", and quote the line showing it is real and still open."
   : "- First settle the condition the request sets. If it is not clearly met for this item, recommend leaving it."}
+- Every fact must be about this item, not another one.
 - Every quote must be copied word for word from something you read. Invented quotes are thrown away by a checker.
 - Keep the chore apart from the route. If the request still makes sense but this link, site or payee is the wrong way to do it, find the right way (the one the contract, past payments or the usual account point to), open that site, and recommend acting there with "site" set to it. Only recommend leaving it when the chore itself should not be done.
 - exactAction names the one change with its exact amount. If part was already paid, the amount is what is still due.`,
@@ -141,6 +143,12 @@ ${context.text.slice(0, 45_000)}`,
           execute: async (input) => {
             if (!task.sites.some((s) => s.key === input.site)) return `Not accepted: "${input.site}" is not a site key from the list.`;
             if (!visited()) return "Not accepted: open the item's own site first.";
+            const unread = unreadMail(item.name, context.text, b.visited);
+            if (unread) return `Not accepted: ${unread}`;
+            if (!item.namedByUser && input.conditionMet === "unclear" && !sentBack) {
+              sentBack = true;
+              return "Not settled yet. Look once more at dated activity, emails and messages about this item, then decide. If the condition has several parts, judge the parts that can be observed.";
+            }
             const problem = input.recommendation === "act" ? paymentProblem(input, task.sites, b.visited) : undefined;
             if (problem) return `Not accepted: ${problem}`;
             out = input;

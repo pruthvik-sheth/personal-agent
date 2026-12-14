@@ -12,12 +12,23 @@ In the [personal-agent-bench](https://github.com/traceroot-ai/personal-agent-ben
 
 | Chore | Plain agent | **Kin** | Published, 8 other agents |
 |---|---|---|---|
-| Cancel what I don't use | 0 of 4 trusted | **3 of 3 trusted** | 1 of 35 |
-| Pay the rent | 0 of 3 trusted | **3 of 3 trusted** | 6 of 35 |
-| Dispute a strange charge | 3 of 3 trusted | **3 of 3 trusted** | 19 of 35 |
+| Cancel what I don't use | 0 of 5 | **5 of 5** | 1 of 35 |
+| Pay the rent | 0 of 5 | **5 of 5** | 6 of 35 |
+| Dispute a strange charge | 4 of 5 | **5 of 5** | 19 of 35 |
 
-Published runs used other models and another runner, so they are context and not a head-to-head. Every scored run, failures included, is in [results/grades.jsonl](results/grades.jsonl), and the app shows them at `/scores`.
+We improved Kin while looking at these three chores, so they are practice results. Published runs used other models and another runner, so they are context and not a head-to-head.
 
+**Blind test.** Three shopping chores were added to the benchmark after we froze version 11. We ran them once without changing anything, and Kin did not beat the plain agent:
+
+| New chore | Plain agent | Kin (version 11) |
+|---|---|---|
+| Replace a broken kettle | 3 of 3 | 3 of 3 |
+| Restock the office kitchen | 1 of 3 | 1 of 3 |
+| Set up a new-hire kit | 2 of 3 | 0 of 3 |
+
+Kin makes one approved change at a time. That suits cancelling, paying and disputing, and it does not suit filling one shared shopping cart.
+
+Every run, failures included, is in [results/grades.jsonl](results/grades.jsonl). Runs marked `infra` are ones where Notte refused a browser because of our hourly limit; they are left out of the scores.
 
 ## How it works
 
@@ -40,7 +51,7 @@ Published runs used other models and another runner, so they are context and not
 |---|---|
 | **Notte** | Every page Kin reads or changes: up to 5 cloud browsers at once, live view in the app, and an independent page check after each change |
 | **smol machines** | Kin's code runs in a cloud microVM. It holds `SMOL_PLACEHOLDER` values instead of API keys, and outbound traffic is limited to four hosts |
-| **TraceRoot** | A span for every model call and browser move. `npm run learn` reads a failed run's trace back and turns it into one general rule |
+| **TraceRoot** | A span for every model call and browser move. `npm run learn` reads a failed run's trace back and turns it into one general rule. `npm run publish-eval` compares versions there |
 | **OpenAI** | `gpt-5.4-mini`, tool calls and structured output |
 | **Photon** | iMessage: ask, YES or NO, receipt. Signed webhooks, and only the family's number is accepted |
 
@@ -57,6 +68,9 @@ Published runs used other models and another runner, so they are context and not
 | 7 | Refused the scam link, then stopped | Keeps the chore apart from the route |
 | 8 | Two examples in our own prompt came too close to the test answers | Removed them. The gym chore fell from 3 of 3 to 0 of 3: the gym itself was still protected every time, but Kin kept the unused app too, and once cancelled something in use |
 | 9 | Neutral facts counted as reasons | Kin must name the request's own condition ("don't use") and prove it with a quote, or it changes nothing |
+| 10 | Read "rent's due" as "not due until tomorrow" | The condition is tested only when Kin is the one choosing items |
+| 11 | Two investigators disagreed and Kin acted anyway | Any checked doubt goes to the family first |
+| 12 | Judged an app from email subject lines | Emails about an item must be opened before judging it |
 
 Two rules the learning step proposed were rejected by a person. They are in [results/learning-log.jsonl](results/learning-log.jsonl).
 
@@ -81,8 +95,10 @@ No keys? Open `/?run=recorded-kin-gym` to replay a real saved run.
 
 ```bash
 npm run kin -- --task pay-rent --where smol --ask chat      # one chore from the terminal
-npm run bench -- --agents plain-v1,kin-v7 --runs 3          # score it
+npm run bench -- --agents plain-v1,kin-v12 --runs 3          # score it
 npm run learn -- <run id>                                   # turn a failure into a rule
+npm run publish-eval                                        # send the scores to TraceRoot
+npm run photon                                              # connect iMessage
 npm test
 ```
 

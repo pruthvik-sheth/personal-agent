@@ -23,6 +23,6 @@ export async function handleInboundText(text: string, by: string): Promise<strin
   if (!task) return `I can look for forgotten subscriptions, pay the rent, or look into a strange charge. Say "status" any time.`;
   if (openAsks().length) return "I'm still waiting for your yes or no on the last chore.";
   if (!(await worldReady())) return "The demo sites are offline right now.";
-  startRun({ agent: "kin-v11", task, where: "smol", ask: "human" });
+  startRun({ agent: "kin-v12", task, where: "smol", ask: "human" });
   return "On it. I'll only look for now, and ask you before anything changes.";
 }

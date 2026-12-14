@@ -121,3 +121,12 @@ export function paymentProblem(
   if (Math.abs(rest - e.amountUsd) > 0.005) return `${e.payment.totalDueUsd} due minus ${e.payment.alreadyPaidUsd} already paid is ${rest.toFixed(2)}, but you asked for ${e.amountUsd}. Fix the amount and exactAction.`;
   return undefined;
 }
+
+/** The inbox list shows subjects only. If it mentions this item, the emails themselves must be read before judging it. */
+export function unreadMail(itemName: string, context: string, visited: ReadonlyMap<string, ReadonlySet<string>>): string | undefined {
+  const name = itemName.toLowerCase().replace(/[^a-z0-9 ]+/g, "").trim();
+  const inbox = context.split(/^### /m).filter((part) => /\/s\/baymail\//.test(part.split("\n")[0])).join("\n").toLowerCase();
+  if (name.length < 3 || !inbox.includes(name)) return undefined;
+  const opened = [...(visited.get("baymail") ?? [])].filter((u) => /\/m\//.test(u)).length;
+  return opened ? undefined : `the inbox has emails about ${itemName}. Subjects are not enough: open the ones that could settle this.`;
+}
