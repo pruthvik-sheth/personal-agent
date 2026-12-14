@@ -52,12 +52,15 @@ export function openAsks(): { runId: string; id: string; text: string }[] {
   });
 }
 
-/** Record a yes or no. Only a question that is really open can be answered, and only once. */
-export function answer(runId: string, askId: string, approve: boolean, by: string): boolean {
+/** A yes, a no, or a correction in the person's own words. */
+export type Answer = { approve: boolean } | { text: string };
+
+/** Record an answer. Only a question that is really open can be answered, and only once. */
+export function answer(runId: string, askId: string, a: Answer, by: string): boolean {
   if (!openAsks().some((a) => a.runId === runId && a.id === askId)) return false;
   const file = path.join(runDir(runId), `${askId}.json`);
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify({ approve, by }));
+  fs.writeFileSync(tmp, JSON.stringify({ ...a, by }));
   fs.renameSync(tmp, file);
   return true;
 }

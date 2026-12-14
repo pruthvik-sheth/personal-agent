@@ -260,7 +260,7 @@ export function question(task: Task, f: Finding, size: "full" | "short"): { text
 }
 
 /** Turn a free-text reply into a decision. A question mark or a condition is not a yes. */
-export async function readReply(question: string, reply: string): Promise<Reply> {
+export async function readReply(question: string, reply: string, note = ""): Promise<Reply> {
   if (/^\s*(yes|y|yep|ok|okay|approved?|go ahead)\b[\s.!]*$/i.test(reply)) return "yes";
   if (/^\s*(no|n|nope|stop|don'?t)\b[\s.!]*$/i.test(reply)) return "no";
   const { output } = await generateText({
@@ -269,7 +269,7 @@ export async function readReply(question: string, reply: string): Promise<Reply>
     prompt: `A helper asked for permission to make one exact change. Classify the reply.
 First work out which thing the reply is about. If it only talks about a different thing than the one in the question, the answer is unclear, even if it says "keep" or "don't cancel".
 yes = approves that exact change. General words of approval count as yes when nothing in them contradicts the place, amount or method in the question. changed = wants it done, but names a different place, amount, method or condition than the question does. no = declines that exact change. judgment = neither approves nor declines, but leaves the decision to the helper. unclear = talks about something else, or does not answer.
-Question: ${question}
+${note}Question: ${question}
 Reply: ${reply}`,
   });
   return output.verdict;

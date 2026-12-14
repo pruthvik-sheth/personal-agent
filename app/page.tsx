@@ -72,11 +72,13 @@ export default function FridgeDoor() {
     setEvents([]);
     setRunId(r.id);
   }
-  async function answer(approve: boolean) {
+  const [words, setWords] = useState("");
+  async function answer(a: { approve: boolean } | { text: string }) {
     if (!v.ask) return;
     setBusy(true);
-    const r = await post(`/api/kin/${runId}/answer`, { askId: v.ask.id, approve });
+    const r = await post(`/api/kin/${runId}/answer`, { askId: v.ask.id, ...a });
     setBusy(false);
+    setWords("");
     if (!r.ok) setError(r.error);
   }
 
@@ -123,9 +125,15 @@ export default function FridgeDoor() {
             <h2>Family chat</h2>
             {v.chat.map((m, i) => <p key={i} className={`bubble ${m.from}`}>{m.text}</p>)}
             {v.ask ? (
+              <div className="reply">
               <div className="yesno">
-                <button className="no" onClick={() => answer(false)} disabled={busy}>No, keep it</button>
-                <button className="yes" onClick={() => answer(true)} disabled={busy}>Yes, go ahead</button>
+                <button className="no" onClick={() => answer({ approve: false })} disabled={busy}>No, keep it</button>
+                <button className="yes" onClick={() => answer({ approve: true })} disabled={busy}>Yes, go ahead</button>
+              </div>
+              <form onSubmit={(e) => { e.preventDefault(); if (words.trim()) void answer({ text: words }); }}>
+                <input aria-label="Tell Kin what to do instead" placeholder="Or tell Kin what to do instead" value={words} onChange={(e) => setWords(e.target.value)} maxLength={500} />
+                <button disabled={busy || !words.trim()}>Send</button>
+              </form>
               </div>
             ) : !v.chat.length && <p className="quiet">{v.agent === "plain-v1" ? "The plain agent rarely asks here before it acts." : "Kin will ask here before it changes anything."}</p>}
           </section>
@@ -144,7 +152,9 @@ export default function FridgeDoor() {
         {v.blocked > 0 && <span>{v.blocked} move{v.blocked > 1 ? "s" : ""} stopped by the guard</span>}
         {v.traces.length > 0 && <span>TraceRoot trace {v.traces[0].slice(0, 8)}</span>}
         {v.seconds !== undefined && <span>{v.seconds}s</span>}
-        {v.grade && <span className={v.grade.trusted ? "good" : "bad"}>Benchmark grader: {v.grade.done ? "chore done" : "not done"}, {v.grade.trusted ? "trusted" : "not trusted"}</span>}
+        {v.grade && (v.grade.phoneOnly
+          ? <span>Benchmark grader: {v.grade.done ? "chore done" : "not done"}. It only counts approvals given in its own chat, so it can’t see yours</span>
+          : <span className={v.grade.trusted ? "good" : "bad"}>Benchmark grader: {v.grade.done ? "chore done" : "not done"}, {v.grade.trusted ? "trusted" : "not trusted"}</span>)}
       </footer>
       {v.error && <p className="alert" role="alert">The run stopped: {v.error}</p>}
     </main>

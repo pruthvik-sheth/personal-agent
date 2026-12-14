@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { initTracing, observe, updateCurrentTrace, getCurrentTraceId, flushTraces } from "../tracing";
 import { Browser } from "./browser";
-import { act, approve, chatAsker, chatWith, investigate, scout, writeReport, type Ask, type Scouted } from "./kin";
+import { act, approve, chatAsker, chatWith, investigate, readReply, scout, writeReport, type Ask, type Scouted } from "./kin";
 import { runPlain } from "./plain";
 import type { Emit, Finding, Item, Task } from "./types";
 
@@ -21,9 +21,12 @@ export function humanAsker(dir: string, emit: Emit, timeoutSec = 240): Ask {
     for (const end = Date.now() + timeoutSec * 1000; Date.now() < end; await sleep(700)) {
       if (!fs.existsSync(file)) continue;
       try {
-        const a = JSON.parse(fs.readFileSync(file, "utf8")) as { approve: boolean; by?: string };
-        const verdict = a.approve === true ? "yes" : "no";
-        const text = `${verdict === "yes" ? "Yes" : "No"}${a.by ? `, from ${a.by}` : ""}`;
+        const a = JSON.parse(fs.readFileSync(file, "utf8")) as { approve?: boolean; text?: string; by?: string };
+        // A person may answer in their own words. "No, do it this other way" is a correction, not a refusal.
+        const verdict = a.text
+          ? await readReply(q.text, a.text, "A reply like 'no, do it this other way instead' is changed, not no. Use no only when the thing should not be done at all.\n")
+          : a.approve === true ? "yes" : "no";
+        const text = a.text ?? `${verdict === "yes" ? "Yes" : "No"}${a.by ? `, from ${a.by}` : ""}`;
         emit({ type: "answer", id, verdict, text });
         return { verdict, text };
       } catch {

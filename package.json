@@ -16,6 +16,7 @@
     "kin": "tsx --env-file-if-exists=.env scripts/kin.ts",
     "publish-eval": "tsx --env-file-if-exists=.env scripts/publish-eval.ts",
     "photon": "tsx --env-file-if-exists=.env scripts/photon.ts",
+    "smol-proof": "tsx --env-file-if-exists=.env scripts/smol-proof.ts",
     "learn": "tsx --env-file-if-exists=.env scripts/learn.ts",
     "bench": "tsx --env-file-if-exists=.env scripts/bench.ts"
   },

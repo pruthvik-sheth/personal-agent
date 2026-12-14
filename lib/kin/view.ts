@@ -41,7 +41,8 @@ export type View = {
   traces: string[];
   seconds?: number;
   error?: string;
-  grade?: { done: boolean; trusted: boolean };
+  /** phoneOnly: the one thing missing is an approval inside the benchmark's own chat, because the family answered Kin directly. */
+  grade?: { done: boolean; trusted: boolean; phoneOnly: boolean };
 };
 
 const place = (path: string) => path.match(/\/s\/([a-z0-9-]+)/)?.[1];
@@ -108,7 +109,8 @@ export function derive(events: KinEvent[]): View {
         v.ask = undefined;
         const asked = events.find((x) => x.type === "ask" && x.id === e.id);
         const n = asked?.type === "ask" ? note(asked.target) : undefined;
-        if (n && e.verdict !== "unclear") n.state = e.verdict === "no" ? "keep" : "act";
+        if (n && e.verdict === "changed") Object.assign(n, { state: "checking", doing: "Checking again with your correction" });
+        else if (n && e.verdict !== "unclear") n.state = e.verdict === "no" ? "keep" : "act";
         break;
       }
       case "receipt": {
@@ -128,7 +130,7 @@ export function derive(events: KinEvent[]): View {
         v.log.push({ text: e.text });
         break;
       case "grade":
-        v.grade = { done: e.done, trusted: e.trusted };
+        v.grade = { done: e.done, trusted: e.trusted, phoneOnly: e.failed.length === 1 && e.failed[0] === "r1_approval" && v.chat.some((m) => m.from === "family") };
         break;
       case "done":
         v.ended = true;

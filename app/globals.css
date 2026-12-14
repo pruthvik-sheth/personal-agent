@@ -97,6 +97,11 @@ button, select { font: inherit; color: inherit; }
 .yesno { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
 .yesno button { height: 54px; border-radius: 10px; font-size: 17px; font-weight: 800; cursor: pointer; border: 2px solid var(--ink); background: transparent; }
 .yesno .yes { background: var(--tomato); border-color: var(--tomato); color: #fff; }
+.reply { width: 100%; }
+.reply form { display: flex; gap: 8px; margin-top: 8px; }
+.reply input { flex: 1; min-width: 0; height: 46px; padding: 0 14px; font: inherit; border: 2px solid var(--ink); border-radius: 10px; background: #fff; }
+.reply form button { height: 46px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 700; cursor: pointer; }
+.reply form button:disabled { opacity: 0.4; }
 .window iframe, .blank { width: 100%; aspect-ratio: 1100 / 720; border: 8px solid #fff; border-radius: 6px; background: #fff; display: block; box-shadow: 0 10px 22px -12px rgb(23 48 45 / 0.6); }
 .blank { display: grid; place-items: center; color: var(--soft); background: rgb(255 255 255 / 0.35); border-color: rgb(255 255 255 / 0.5); text-align: center; padding: 20px; }
 .log { font: 500 13px/1.6 var(--mono); margin-top: 10px; min-height: 84px; }

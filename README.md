@@ -34,7 +34,7 @@ Every run, failures included, is in [results/grades.jsonl](results/grades.jsonl)
 
 1. **Look.** A scout reads the chats, the inbox and the accounts. Any button that would send something is blocked in code.
 2. **Check each one.** One investigator per item, in parallel, each in its own browser. Each looks for reasons to act *and* reasons not to. Quotes that never appeared on a page are thrown away.
-3. **Ask the family.** "Cancel SleepAudio ($9.99), YES or NO?" in the app, over iMessage, or in the family chat. "Yes, but do it differently" makes Kin investigate again and ask about the new exact change.
+3. **Ask the family.** "Cancel SleepAudio ($9.99), YES or NO?" in the app, over iMessage, or in the family chat. "No, pay through the usual site", typed in the app or texted, makes Kin investigate again and ask about the new exact change.
 4. **Do it once.** A single actor makes the one approved change. A yes covers one site, one action and one amount. Offers, pauses and upsells are refused.
 5. **Show proof.** The receipt quotes text that appeared *after* the change, and code writes the report from the records.
 
